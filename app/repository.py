@@ -62,6 +62,18 @@ def insert_reading(r):
     session.execute(batch)
 
 
+def _reading_dict(r):
+    return {
+        "day": str(r.day),
+        "ts": r.ts.isoformat(),
+        "road_id": r.road_id,
+        "vehicle_count": r.vehicle_count,
+        "avg_speed": r.avg_speed,
+        "occupancy": r.occupancy,
+        "congestion_level": r.congestion_level
+    }
+
+
 def get_readings_by_day(day):
     rows = session.execute("""
         SELECT day, ts, road_id, vehicle_count,
@@ -70,15 +82,15 @@ def get_readings_by_day(day):
         WHERE day = %s
     """, (day,))
 
-    return [
-        {
-            "day": str(r.day),
-            "ts": r.ts.isoformat(),
-            "road_id": r.road_id,
-            "vehicle_count": r.vehicle_count,
-            "avg_speed": r.avg_speed,
-            "occupancy": r.occupancy,
-            "congestion_level": r.congestion_level
-        }
-        for r in rows
-    ]
+    return [_reading_dict(r) for r in rows]
+
+
+def get_readings_by_road_day(road_id, day):
+    rows = session.execute("""
+        SELECT day, ts, road_id, vehicle_count,
+               avg_speed, occupancy, congestion_level
+        FROM readings_by_road_day
+        WHERE road_id = %s AND day = %s
+    """, (road_id, day))
+
+    return [_reading_dict(r) for r in rows]

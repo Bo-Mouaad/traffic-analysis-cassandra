@@ -10,6 +10,10 @@ app = FastAPI()
 def get_roads() :
     return repository.get_all_roads()
 
+@app.get("/roads/{road_id}/readings")
+def get_road_readings(road_id: str, day: date):
+    return repository.get_readings_by_road_day(road_id, day)
+
 class Reading(BaseModel):
     road_id: str
     ts: datetime
