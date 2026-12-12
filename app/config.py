@@ -1,0 +1,9 @@
+CASSANDRA_HOST = "127.0.0.1"
+CASSANDRA_PORT = 9042
+CASSANDRA_KEYSPACE = "traffic"
+
+
+
+
+
+ 
