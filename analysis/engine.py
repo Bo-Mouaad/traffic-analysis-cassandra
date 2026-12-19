@@ -126,6 +126,38 @@ def capacity_utilization_by_road(df, roads):
     return out
 
 
+def detect_anomalies(df):
+    """Return readings whose avg_speed is below half the road's median avg_speed."""
+    if df is None or df.empty:
+        return df.iloc[0:0]
+    medians = df.groupby("road_id")["avg_speed"].median()
+    threshold = df["road_id"].map(medians) * 0.5
+    mask = df["avg_speed"] < threshold
+    return df[mask].reset_index(drop=True)
+
+
+def _norm_ts_value(ts):
+    return pd.to_datetime(ts).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def ground_truth_metrics(detected_df):
+    """Evaluate detected anomalies against data/readings.csv (ground truth)."""
+    from pathlib import Path
+    csv_path = Path(__file__).resolve().parent.parent / "data" / "readings.csv"
+    if not csv_path.exists():
+        return None
+    gt = pd.read_csv(csv_path)
+    gt_set = {(r.road_id, _norm_ts_value(r.ts)) for r in gt.itertuples() if r.incident}
+    det_set = {(r.road_id, _norm_ts_value(r.ts)) for r in detected_df.itertuples()}
+    tp = len(det_set & gt_set)
+    fp = len(det_set - gt_set)
+    fn = len(gt_set - det_set)
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+    return {"tp": tp, "fp": fp, "fn": fn, "precision": precision, "recall": recall, "f1": f1, "total_incidents": len(gt_set)}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--start", type=date.fromisoformat, default=date(2026, 11, 16))

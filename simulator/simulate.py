@@ -1,12 +1,3 @@
-"""
-Traffic simulator. Roads are read from the API (GET /roads), readings are generated
-for each road, saved to data/readings.csv, and optionally POSTed to the API.
-
-Run from the project root, with the API running:
-    python simulator/simulate.py            # generate + save CSV only
-    python simulator/simulate.py --send     # also POST every reading
-    python simulator/simulate.py --send --limit 50   # test with 50 readings first
-"""
 import argparse
 import math
 import random
@@ -26,7 +17,6 @@ N_INCIDENTS = 7
 DATA_DIR = Path("data")
 
 
-# ---------- Traffic model ----------
 def hour_factor(hour: float) -> float:
     """Multiplier by hour of day: morning peak ~08:00, evening peak ~18:00, quiet at night."""
     morning = math.exp(-((hour - 8.0) ** 2) / (2 * 1.2 ** 2))
@@ -53,7 +43,6 @@ def base_share(road_id: str) -> float:
     return 0.6 + 0.4 * random.Random(f"{SEED}-{road_id}").random()
 
 
-# ---------- Roads ----------
 def load_roads() -> pd.DataFrame:
     """Read the roads from the API (which reads them from Cassandra)."""
     resp = requests.get(f"{API_URL}/roads", timeout=10)
@@ -65,7 +54,6 @@ def load_roads() -> pd.DataFrame:
     return roads
 
 
-# ---------- Generation ----------
 def pick_incidents(rng: np.random.Generator, road_ids: list[str]) -> set[tuple[str, int]]:
     """Return a set of (road_id, time_index) readings affected by an incident."""
     affected = set()
@@ -91,13 +79,13 @@ def generate(roads: pd.DataFrame) -> pd.DataFrame:
             volume = road.capacity * load * rng.normal(1.0, 0.08)
             is_incident = (road.road_id, i) in incidents
             if is_incident:
-                volume *= 0.5                      # fewer cars get through
+                volume *= 0.5                      
 
             volume = float(np.clip(volume, 0, road.capacity))
             occupancy = volume / road.capacity
             speed = road.free_flow * (1 - 0.75 * occupancy ** 2) + rng.normal(0, 2)
             if is_incident:
-                speed *= 0.3                       # sudden slowdown
+                speed *= 0.3                      
             speed = max(speed, 5.0)
 
             rows.append({
@@ -107,13 +95,12 @@ def generate(roads: pd.DataFrame) -> pd.DataFrame:
                 "avg_speed": round(speed, 1),
                 "occupancy": round(occupancy, 3),
                 "congestion_level": congestion_level(speed, road.free_flow),
-                "incident": is_incident,           # ground truth for checking, NOT sent to the API
+                "incident": is_incident,           
             })
 
     return pd.DataFrame(rows).sort_values(["ts", "road_id"]).reset_index(drop=True)
 
 
-# ---------- Output ----------
 def summarize(readings: pd.DataFrame) -> None:
     print(f"\nReadings: {len(readings)}  |  roads: {readings.road_id.nunique()}")
     print(f"From {readings.ts.min()} to {readings.ts.max()}")
@@ -154,7 +141,7 @@ def main() -> None:
     readings = generate(roads)
 
     DATA_DIR.mkdir(exist_ok=True)
-    readings.to_csv(DATA_DIR / "readings.csv", index=False)   # keeps the planted incident flags
+    readings.to_csv(DATA_DIR / "readings.csv", index=False)  
     summarize(readings)
 
     if args.send:
